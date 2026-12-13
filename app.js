@@ -1,6 +1,6 @@
 
 const SUPABASE_URL = "https://ewdysgifusmkftgqxfat.supabase.co";
-const SUPABASE_KEY = "ΕΔΩ_ΘΑ_ΜΠΕΙ_ΤΟ_PUBLISHABLE_KEY";
+const SUPABASE_KEY = sb_publishable_WKizL952vdmV97b9ACPXOA_5Y0r4u-q
 const SERVICES=[
  {name:"Ανδρικό κούρεμα",price:12,minutes:30},
  {name:"Παιδικό κούρεμα",price:8,minutes:20},
