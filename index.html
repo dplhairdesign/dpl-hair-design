@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171717">
+  <meta name="description" content="DPL Hair Design — ημερολόγιο ραντεβού">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <title>DPL Hair Design</title>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><div class="monogram">DPL</div><div><strong>HAIR DESIGN</strong><small>APPOINTMENT BOOK</small></div></div>
+    <span class="local-pill"><i></i> Τοπική αποθήκευση</span>
+  </header>
+  <main>
+    <section class="intro">
+      <p class="eyebrow">DPL HAIR DESIGN · EST. 2007</p>
+      <h1>Το ημερολόγιό σου.</h1>
+      <p>Οργάνωσε τα ραντεβού του καταστήματος εύκολα και γρήγορα.</p>
+    </section>
+    <section class="toolbar">
+      <label class="date-label">ΗΜΕΡΟΜΗΝΙΑ<input id="day" type="date"></label>
+      <div class="counts"><strong id="count">0</strong><span>ραντεβού ημέρας</span></div>
+    </section>
+    <section class="layout">
+      <div class="panel">
+        <div class="panel-head"><h2>Ραντεβού</h2><span class="muted" id="dayLabel"></span></div>
+        <div id="appointments" class="appointments"></div>
+        <div id="empty" class="empty">Δεν υπάρχουν ραντεβού για αυτή την ημέρα.</div>
+      </div>
+      <form id="bookingForm" class="panel form-panel">
+        <h2>Νέο ραντεβού</h2>
+        <label>Ονοματεπώνυμο<input id="name" required maxlength="80" placeholder="π.χ. Γιώργος Παπαδόπουλος"></label>
+        <label>Τηλέφωνο<input id="phone" type="tel" maxlength="30" placeholder="π.χ. 69XXXXXXXX"></label>
+        <label>Υπηρεσία<select id="service"></select></label>
+        <div class="two">
+          <label>Ώρα<input id="time" type="time" value="09:00" required></label>
+          <label>Κατάσταση<select id="status"><option value="confirmed">Επιβεβαιωμένο</option><option value="pending">Εκκρεμεί</option></select></label>
+        </div>
+        <label>Σημειώσεις<textarea id="notes" rows="2" placeholder="Προαιρετικές σημειώσεις"></textarea></label>
+        <button class="primary" type="submit">＋ Καταχώριση ραντεβού</button>
+        <p id="formMessage" class="message" role="status"></p>
+      </form>
+    </section>
+    <section class="panel services-panel">
+      <div class="panel-head"><h2>Υπηρεσίες &amp; τιμές</h2><span class="muted">Ενδεικτικές αρχικές τιμές</span></div>
+      <div id="serviceList" class="service-list"></div>
+    </section>
+    <p class="footnote">Πρώτη έκδοση · Τα δεδομένα αποθηκεύονται σε αυτή τη συσκευή. Δεν υπάρχει ακόμη online συγχρονισμός ή δημόσια κράτηση πελατών.</p>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
