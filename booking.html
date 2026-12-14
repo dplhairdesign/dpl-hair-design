@@ -1,0 +1,58 @@
+
+<!doctype html>
+<html lang="el">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171717">
+  <title>Κρατήσεις | DPL Hair Design</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <div class="monogram">DPL</div>
+      <div><strong>HAIR DESIGN</strong><small>ONLINE BOOKING</small></div>
+    </div>
+    <a class="header-link" href="./">Διαχείριση</a>
+  </header>
+
+  <main>
+    <section class="intro">
+      <p class="eyebrow">DPL HAIR DESIGN</p>
+      <h1>Κλείσε το ραντεβού σου.</h1>
+      <p>Στείλε το αίτημά σου και θα επικοινωνήσουμε μαζί σου για επιβεβαίωση.</p>
+    </section>
+
+    <form id="bookingForm" class="panel booking-form">
+      <label>Ονοματεπώνυμο
+        <input id="customerName" maxlength="80" required>
+      </label>
+      <label>Τηλέφωνο
+        <input id="customerPhone" type="tel" maxlength="30" required>
+      </label>
+      <label>Υπηρεσία
+        <select id="serviceChoice" required>
+          <option value="">Φόρτωση υπηρεσιών…</option>
+        </select>
+      </label>
+      <label>Ημερομηνία
+        <input id="bookingDate" type="date" required>
+      </label>
+      <label>Ώρα
+        <input id="bookingTime" type="time" required>
+      </label>
+      <label>Σημειώσεις (προαιρετικά)
+        <textarea id="bookingNotes" rows="3" maxlength="500"></textarea>
+      </label>
+      <button class="primary">Αποστολή αιτήματος</button>
+      <p id="bookingMessage" class="message" aria-live="polite"></p>
+      <p class="muted">Το αίτημα δεν αποτελεί επιβεβαίωση ραντεβού. Θα περιμένεις απάντηση από το κατάστημα.</p>
+    </form>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="booking.js"></script>
+</body>
+</html>
