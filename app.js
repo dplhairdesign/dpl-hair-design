@@ -36,3 +36,73 @@ $("clearService").onclick=()=>{$("serviceForm").reset();$("serviceId").value="";
 db.auth.onAuthStateChange(async(_e,session)=>{show(!!session);if(session)try{await refresh()}catch(e){alert("Σφάλμα φόρτωσης: "+e.message)}});
 (async()=>{let r=await db.auth.getSession();show(!!r.data.session);if(r.data.session)try{await refresh()}catch(e){alert(e.message)}})();
 if("serviceWorker"in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
+
+// Ειδοποίηση για νέα αιτήματα κρατήσεων
+let notificationAudio;
+
+document.addEventListener("click", async () => {
+  try {
+    if (!notificationAudio) {
+      notificationAudio = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (notificationAudio.state === "suspended") {
+      await notificationAudio.resume();
+    }
+    if ("Notification" in window && Notification.permission === "default") {
+      await Notification.requestPermission();
+    }
+  } catch (e) {
+    console.log("Η ενεργοποίηση ειδοποιήσεων δεν ήταν δυνατή.", e);
+  }
+}, { once: true });
+
+let bookingChannel;
+
+function enableBookingAlerts() {
+  if (bookingChannel) return;
+
+  bookingChannel = db
+    .channel("new-booking-requests")
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "booking_requests"
+      },
+      payload => {
+        const request = payload.new;
+
+        if (notificationAudio) {
+          const oscillator = notificationAudio.createOscillator();
+          const gain = notificationAudio.createGain();
+
+          oscillator.connect(gain);
+          gain.connect(notificationAudio.destination);
+          oscillator.frequency.value = 880;
+          gain.gain.value = 0.15;
+          oscillator.start();
+          oscillator.stop(notificationAudio.currentTime + 0.35);
+        }
+
+        if ("Notification" in window &&
+            Notification.permission === "granted") {
+          new Notification("DPL Hair Design", {
+            body: "Νέο αίτημα ραντεβού από " + request.customer_name
+          });
+        }
+
+        alert("Νέο αίτημα ραντεβού από " + request.customer_name);
+      }
+    )
+    .subscribe();
+}
+
+db.auth.onAuthStateChange((_event, session) => {
+  if (session) {
+    enableBookingAlerts();
+  } else if (bookingChannel) {
+    db.removeChannel(bookingChannel);
+    bookingChannel = null;
+  }
+});
