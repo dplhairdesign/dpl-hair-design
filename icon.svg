@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="72" fill="#171717"/><rect x="28" y="28" width="456" height="456" rx="52" fill="none" stroke="#d6b77a" stroke-width="5"/><text x="256" y="255" text-anchor="middle" fill="#d6b77a" font-family="Georgia,serif" font-size="150" letter-spacing="8">DPL</text><path d="M110 300H402" stroke="#d6b77a" stroke-width="3"/><text x="256" y="352" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="31" letter-spacing="7">HAIR DESIGN</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="70" fill="#171717"/>
+<rect x="30" y="30" width="452" height="452" rx="50" fill="none" stroke="#d6b77a" stroke-width="8"/>
+<text x="256" y="290" text-anchor="middle" font-family="Georgia,serif" font-size="150" fill="#d6b77a">DPL</text>
+</svg>
