@@ -22,13 +22,15 @@
   .hero-brand { font-size: 1.75rem; font-weight: 800; color: #d6be8a; letter-spacing: 0.06em; margin: 0; }
   .hero-sub { font-size: 1.25rem; font-weight: 800; color: #ffffff; letter-spacing: 0.05em; margin: 2px 0 6px; }
   .hero-tag { font-size: 0.78rem; color: #b5a37e; letter-spacing: 0.14em; text-transform: uppercase; margin: 0; }
-  .menu-heading { font-size: 1.15rem; font-weight: 700; color: #f5f5f5; margin: 0 0 12px; }
-  .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+  .menu-heading { font-size: 1.1rem; font-weight: 700; color: #f5f5f5; margin: 0 0 12px; }
+  .menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
   .menu-tile { background: #171717; border: 1px solid #272727; border-radius: 16px; padding: 18px 14px; text-align: left; cursor: pointer; display: grid; gap: 6px; transition: border-color 0.15s, transform 0.1s; color: #f5f5f5; }
   .menu-tile:active { transform: scale(0.98); border-color: #d6be8a; }
   .menu-tile-icon { font-size: 1.35rem; color: #d6be8a; margin-bottom: 4px; }
   .menu-tile strong { font-size: 1.05rem; font-weight: 700; color: #ffffff; }
   .menu-tile small { font-size: 0.85rem; color: #9ca3af; }
+  .back-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .back-btn { background: #222222; color: #d6be8a; border: 1px solid #3d3321; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; font-size: 0.95rem; }
 </style>
 </head><body>
 <header class="top"><div class="brand"><div class="monogram">DPL</div><div><strong>HAIR DESIGN</strong><small>APPOINTMENT BOOK</small></div></div><span id="connectionLabel">Σύνδεση</span></header>
@@ -37,71 +39,74 @@
 <form id="loginForm"><label>Email<input id="email" type="email" autocomplete="username" required></label><label>Κωδικός<input id="password" type="password" autocomplete="current-password" required></label><button class="primary">Σύνδεση</button><p id="loginMsg" class="message"></p></form></section>
 
 <div id="app" hidden>
-  <div class="hero-card">
-    <div class="hero-icon">✂️</div>
-    <p class="hero-brand">DPL</p>
-    <p class="hero-sub">HAIR DESIGN</p>
-    <p class="hero-tag">APPOINTMENT MANAGEMENT</p>
-  </div>
-
-  <p class="menu-heading">Η πρώτη μας οθόνη διαχείρισης</p>
-  <div class="menu-grid">
-    <button type="button" class="menu-tile" onclick="document.getElementById('sec-appointments').scrollIntoView({behavior:'smooth'})">
-      <span class="menu-tile-icon">📅</span>
-      <strong>Ραντεβού</strong>
-      <small>Ημερολόγιο ημέρας</small>
-    </button>
-    <button type="button" class="menu-tile" onclick="document.getElementById('sec-clients').scrollIntoView({behavior:'smooth'})">
-      <span class="menu-tile-icon">👤</span>
-      <strong>Πελατολόγιο</strong>
-      <small>Στοιχεία πελατών</small>
-    </button>
-    <button type="button" class="menu-tile" onclick="document.getElementById('sec-services').scrollIntoView({behavior:'smooth'})">
-      <span class="menu-tile-icon">✂️</span>
-      <strong>Υπηρεσίες</strong>
-      <small>Τιμές και διάρκεια</small>
-    </button>
-    <button type="button" class="menu-tile" onclick="document.getElementById('sec-settings').scrollIntoView({behavior:'smooth'})">
-      <span class="menu-tile-icon">⚙️</span>
-      <strong>Ρυθμίσεις</strong>
-      <small>Ωράριο λειτουργίας</small>
-    </button>
-  </div>
-
-  <section class="panel requests-panel"><div class="panel-head"><h2>Αιτήματα κρατήσεων (<span id="requestsCount">0</span>)</h2><div style="display:flex;gap:8px;"><button type="button" id="testSoundBtn" class="secondary">🔔 Ήχος</button><button type="button" id="refreshRequests" class="secondary">Ανανέωση</button></div></div><p id="requestsMsg" class="message"></p><div id="bookingRequests" class="appointments"></div><p id="requestsEmpty" class="empty">Δεν υπάρχουν εκκρεμή αιτήματα.</p></section>
-
-  <div id="sec-appointments" class="toolbar"><label>ΗΜΕΡΟΜΗΝΙΑ<input id="day" type="date"></label><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;"><div class="counts"><strong id="count">0</strong><span>ραντεβού</span></div><div class="counts"><strong id="dayRevenue">0.00 €</strong><span>ταμείο ημέρας</span></div><div class="counts"><strong id="monthRevenue">0.00 €</strong><span>ταμείο μήνα</span></div></div></div>
-  <section class="layout"><div class="panel"><div class="panel-head"><h2>Ραντεβού</h2><span id="dayLabel" class="muted"></span></div><div id="appointments" class="appointments"></div><p id="empty" class="empty">Δεν υπάρχουν ραντεβού.</p></div>
-  <form id="appointmentForm" class="panel form-panel"><h2>Νέο ραντεβού</h2>
-  <label>Ονοματεπώνυμο<input id="customer" required maxlength="80"></label><label>Τηλέφωνο<input id="phone" type="tel" maxlength="30"></label>
-  <label>Υπηρεσία<select id="service" required></select></label><div class="two"><label>Ώρα<input id="time" type="time" value="09:00" required></label><label>Κατάσταση<select id="status"><option value="confirmed">Επιβεβαιωμένο</option><option value="pending">Εκκρεμεί</option></select></label></div>
-  <label>Σημειώσεις<textarea id="notes" rows="2"></textarea></label><button class="primary">＋ Καταχώριση ραντεβού</button><p id="appointmentMsg" class="message"></p></form></section>
-
-  <section id="sec-clients" class="panel clients-panel"><div class="panel-head"><h2>Πελατολόγιο (<span id="clientsCount">0</span>)</h2></div>
-  <form id="clientForm" class="service-editor" style="margin-bottom:14px;"><label>Ονοματεπώνυμο<input id="newClientName" required maxlength="80"></label><label>Τηλέφωνο<input id="newClientPhone" type="tel" maxlength="30"></label><label>Σημειώσεις<input id="newClientNotes" maxlength="300"></label><button class="primary">＋ Προσθήκη πελάτη</button><p id="clientMsg" class="message"></p></form>
-  <label>Αναζήτηση πελάτη<input id="clientSearch" type="search" placeholder="Όνομα ή τηλέφωνο…"></label><div id="clientList" style="display:grid;gap:10px;margin-top:10px;"></div><p id="clientsEmpty" class="empty">Δεν βρέθηκαν πελάτες.</p></section>
-
-  <section id="sec-services" class="panel services-panel"><div class="panel-head"><h2>Διαχείριση υπηρεσιών</h2></div>
-  <form id="serviceForm" class="service-editor"><input id="serviceId" type="hidden"><label>Όνομα<input id="serviceName" required maxlength="100"></label><label>Τιμή (€)<input id="servicePrice" type="number" min="0" step="0.5" required></label><label>Διάρκεια (λεπτά)<input id="serviceDuration" type="number" min="5" step="5" required></label><label class="check"><input id="serviceActive" type="checkbox" checked> Ενεργή</label><div class="actions"><button id="saveService" class="primary">Αποθήκευση υπηρεσίας</button><button type="button" id="clearService" class="secondary">Καθαρισμός</button></div><p id="serviceMsg" class="message"></p></form><div id="serviceList" class="service-list"></div></section>
-
-  <section id="sec-settings" class="panel hours-panel"><div class="panel-head"><h2>Ωράριο λειτουργίας</h2></div><form id="hoursForm"><div id="hoursList"></div><div class="actions" style="margin-top:12px;"><button type="submit" id="saveHours" class="primary">Αποθήκευση ωραρίου</button></div><p id="hoursMsg" class="message"></p></form></section>
-
-  <section class="panel special-panel"><div class="panel-head"><h2>Αργίες &amp; έκτακτες ημέρες</h2></div>
-  <form id="specialDayForm" class="service-editor" style="margin-bottom:12px;">
-    <label>Ημερομηνία<input id="specialDate" type="date" required></label>
-    <label>Περιγραφή (π.χ. Αργία, Διακοπές, Μισή μέρα)<input id="specialLabel" maxlength="80"></label>
-    <label class="check"><input id="specialIsOpen" type="checkbox"> Ανοιχτό με ειδικό ωράριο</label>
-    <div id="specialTimeFields" class="two" hidden>
-      <label>Από<input id="specialStart" type="time" value="09:00"></label>
-      <label>Έως<input id="specialEnd" type="time" value="14:00"></label>
+  <!-- ΑΡΧΙΚΗ ΟΘΟΝΗ (4 ΠΛΑΚΙΔΙΑ + ΑΙΤΗΜΑΤΑ) -->
+  <div id="view-home">
+    <div class="hero-card">
+      <div class="hero-icon">✂️</div>
+      <p class="hero-brand">DPL</p>
+      <p class="hero-sub">HAIR DESIGN</p>
+      <p class="hero-tag">APPOINTMENT MANAGEMENT</p>
     </div>
-    <button class="primary">＋ Αποθήκευση ημέρας</button>
-    <p id="specialMsg" class="message"></p>
-  </form>
-  <div id="specialDaysList" style="display:grid;gap:8px;"></div>
-  <p id="specialEmpty" class="empty">Δεν έχουν οριστεί αργίες ή έκτακτες ημέρες.</p></section>
 
-  <div class="logout"><button id="logout" class="secondary" type="button">Αποσύνδεση</button></div>
-  <p class="footnote">Υποστηρίζεται προβολή και καταχώριση νέων ραντεβού εκτός σύνδεσης (offline) με αυτόματο συγχρονισμό.</p>
-</div></main>
-<script>document.write('<scr'+'ipt src="https://cdn.'+'jsdelivr.net/npm/@supabase/supabase-js@2"></scr'+'ipt>');</script><script src="app.js?v=32"></script></body></html>
+    <p class="menu-heading">Μενού διαχείρισης</p>
+    <div class="menu-grid">
+      <button type="button" class="menu-tile" onclick="openPage('appointments')">
+        <span class="menu-tile-icon">📅</span>
+        <strong>Ραντεβού</strong>
+        <small>Ημερολόγιο &amp; ταμείο</small>
+      </button>
+      <button type="button" class="menu-tile" onclick="openPage('clients')">
+        <span class="menu-tile-icon">👤</span>
+        <strong>Πελατολόγιο</strong>
+        <small>Στοιχεία πελατών</small>
+      </button>
+      <button type="button" class="menu-tile" onclick="openPage('services')">
+        <span class="menu-tile-icon">✂️</span>
+        <strong>Υπηρεσίες</strong>
+        <small>Τιμές και διάρκεια</small>
+      </button>
+      <button type="button" class="menu-tile" onclick="openPage('settings')">
+        <span class="menu-tile-icon">⚙️</span>
+        <strong>Ρυθμίσεις</strong>
+        <small>Ωράριο &amp; αργίες</small>
+      </button>
+    </div>
+
+    <section class="panel requests-panel"><div class="panel-head"><h2>Αιτήματα κρατήσεων (<span id="requestsCount">0</span>)</h2><div style="display:flex;gap:8px;"><button type="button" id="testSoundBtn" class="secondary">🔔 Ήχος</button><button type="button" id="refreshRequests" class="secondary">Ανανέωση</button></div></div><p id="requestsMsg" class="message"></p><div id="bookingRequests" class="appointments"></div><p id="requestsEmpty" class="empty">Δεν υπάρχουν εκκρεμή αιτήματα.</p></section>
+
+    <div class="logout"><button id="logout" class="secondary" type="button">Αποσύνδεση</button></div>
+    <p class="footnote">Υποστηρίζεται προβολή και καταχώριση νέων ραντεβού εκτός σύνδεσης (offline) με αυτόματο συγχρονισμό.</p>
+  </div>
+
+  <!-- ΣΕΛΙΔΑ 1: ΡΑΝΤΕΒΟΥ -->
+  <div id="view-appointments" hidden>
+    <div class="back-bar"><button type="button" class="back-btn" onclick="openPage('home')">← Αρχική</button><strong>Ραντεβού &amp; Ταμείο</strong></div>
+    <div class="toolbar"><label>ΗΜΕΡΟΜΗΝΙΑ<input id="day" type="date"></label><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;"><div class="counts"><strong id="count">0</strong><span>ραντεβού</span></div><div class="counts"><strong id="dayRevenue">0.00 €</strong><span>ταμείο ημέρας</span></div><div class="counts"><strong id="monthRevenue">0.00 €</strong><span>ταμείο μήνα</span></div></div></div>
+    <section class="layout"><div class="panel"><div class="panel-head"><h2>Ραντεβού</h2><span id="dayLabel" class="muted"></span></div><div id="appointments" class="appointments"></div><p id="empty" class="empty">Δεν υπάρχουν ραντεβού.</p></div>
+    <form id="appointmentForm" class="panel form-panel"><h2>Νέο ραντεβού</h2>
+    <label>Ονοματεπώνυμο<input id="customer" required maxlength="80"></label><label>Τηλέφωνο<input id="phone" type="tel" maxlength="30"></label>
+    <label>Υπηρεσία<select id="service" required></select></label><div class="two"><label>Ώρα<input id="time" type="time" value="09:00" required></label><label>Κατάσταση<select id="status"><option value="confirmed">Επιβεβαιωμένο</option><option value="pending">Εκκρεμεί</option></select></label></div>
+    <label>Σημειώσεις<textarea id="notes" rows="2"></textarea></label><button class="primary">＋ Καταχώριση ραντεβού</button><p id="appointmentMsg" class="message"></p></form></section>
+  </div>
+
+  <!-- ΣΕΛΙΔΑ 2: ΠΕΛΑΤΟΛΟΓΙΟ -->
+  <div id="view-clients" hidden>
+    <div class="back-bar"><button type="button" class="back-btn" onclick="openPage('home')">← Αρχική</button><strong>Πελατολόγιο</strong></div>
+    <section class="panel clients-panel"><div class="panel-head"><h2>Πελατολόγιο (<span id="clientsCount">0</span>)</h2></div>
+    <form id="clientForm" class="service-editor" style="margin-bottom:14px;"><label>Ονοματεπώνυμο<input id="newClientName" required maxlength="80"></label><label>Τηλέφωνο<input id="newClientPhone" type="tel" maxlength="30"></label><label>Σημειώσεις<input id="newClientNotes" maxlength="300"></label><button class="primary">＋ Προσθήκη πελάτη</button><p id="clientMsg" class="message"></p></form>
+    <label>Αναζήτηση πελάτη<input id="clientSearch" type="search" placeholder="Όνομα ή τηλέφωνο…"></label><div id="clientList" style="display:grid;gap:10px;margin-top:10px;"></div><p id="clientsEmpty" class="empty">Δεν βρέθηκαν πελάτες.</p></section>
+  </div>
+
+  <!-- ΣΕΛΙΔΑ 3: ΥΠΗΡΕΣΙΕΣ -->
+  <div id="view-services" hidden>
+    <div class="back-bar"><button type="button" class="back-btn" onclick="openPage('home')">← Αρχική</button><strong>Υπηρεσίες</strong></div>
+    <section class="panel services-panel"><div class="panel-head"><h2>Διαχείριση υπηρεσιών</h2></div>
+    <form id="serviceForm" class="service-editor"><input id="serviceId" type="hidden"><label>Όνομα<input id="serviceName" required maxlength="100"></label><label>Τιμή (€)<input id="servicePrice" type="number" min="0" step="0.5" required></label><label>Διάρκεια (λεπτά)<input id="serviceDuration" type="number" min="5" step="5" required></label><label class="check"><input id="serviceActive" type="checkbox" checked> Ενεργή</label><div class="actions"><button id="saveService" class="primary">Αποθήκευση υπηρεσίας</button><button type="button" id="clearService" class="secondary">Καθαρισμός</button></div><p id="serviceMsg" class="message"></p></form><div id="serviceList" class="service-list"></div></section>
+  </div>
+
+  <!-- ΣΕΛΙΔΑ 4: ΡΥΘΜΙΣΕΙΣ (ΩΡΑΡΙΟ & ΑΡΓΙΕΣ) -->
+  <div id="view-settings" hidden>
+    <div class="back-bar"><button type="button" class="back-btn" onclick="openPage('home')">← Αρχική</button><strong>Ρυθμίσεις Ωραρίου</strong></div>
+    <section class="panel hours-panel"><div class="panel-head"><h2>Ωράριο λειτουργίας</h2></div><form id="hoursForm"><div id="hoursList"></div><div class="actions" style="margin-top:12px;"><button type="submit" id="saveHours" class="primary">Αποθήκευση ωραρίου</button></div><p id="hoursMsg" class="message"></p></form></section>
+
+    <section class="panel special-panel" style="margin-top:14px;"><div class="panel-head"><h2>Αργίες &amp; έκτακτες ημέρες</h2></div>
