@@ -229,3 +229,36 @@ async function startBookingPage() {
 }
 
 startBookingPage();
+let deferredInstallPrompt = null;
+
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+});
+
+if (window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true) {
+  if ($("installBox")) $("installBox").hidden = true;
+}
+
+if ($("installAppBtn")) {
+  $("installAppBtn").onclick = async () => {
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      if (choice.outcome === "accepted" && $("installBox")) {
+        $("installBox").hidden = true;
+      }
+      deferredInstallPrompt = null;
+      return;
+    }
+
+    const hint = $("installHint");
+    if (hint) {
+      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      hint.textContent = isIOS
+        ? "Για iPhone: Πάτα το κουμπί Κοινοποίηση (κάτω στη μέση) και μετά «Προσθήκη στην οθόνη Αφετηρίας»."
+        : "Για εγκατάσταση: Πάτα τις 3 τελείες πάνω δεξιά στον browser και επίλεξε «Εγκατάσταση εφαρμογής» ή «Προσθήκη στην αρχική οθόνη».";
+      hint.hidden = false;
+    }
+  };
+}
