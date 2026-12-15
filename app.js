@@ -302,7 +302,9 @@ async function refresh() {
   await loadServices();
   await loadBookingRequests();
   await loadAppointments();
+  await loadBusinessHours();
 }
+
 
 function show(on) {
   $("loginPanel").hidden = on;
