@@ -20,5 +20,6 @@
 <form id="serviceForm" class="service-editor"><input id="serviceId" type="hidden"><label>Όνομα<input id="serviceName" required maxlength="100"></label><label>Τιμή (€)<input id="servicePrice" type="number" min="0" step="0.5" required></label><label>Διάρκεια (λεπτά)<input id="serviceDuration" type="number" min="5" step="5" required></label><label class="check"><input id="serviceActive" type="checkbox" checked> Ενεργή</label><div class="actions"><button id="saveService" class="primary">Αποθήκευση υπηρεσίας</button><button type="button" id="clearService" class="secondary">Καθαρισμός</button></div><p id="serviceMsg" class="message"></p></form><div id="serviceList" class="service-list"></div></section>
 <div class="logout"><button id="logout" class="secondary" type="button">Αποσύνδεση</button></div>
 <p class="footnote">Απαιτείται σύνδεση στο Internet. Η λειτουργία offline θα ενεργοποιηθεί σε επόμενη έκδοση.</p></div></main>
-<script src="https://jsdelivr.net"></script><script src="app.js"></script></body></html>
+<script>document.write('<scr'+'ipt src="https://cdn.'+'jsdelivr.net/npm/@supabase/supabase-js@2"></scr'+'ipt>');</script><script src="app.js"></script></body></html>
+
 
