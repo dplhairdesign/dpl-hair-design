@@ -509,6 +509,90 @@ $("hoursForm").onsubmit = async e => {
   }
 };
 
+let allClients = [];
+
+async function loadClients() {
+  const r = await db.from("appointments")
+    .select("customer_name,phone,service_name,starts_at,status,notes")
+    .order("starts_at", { ascending: false });
+
+  if (r.error) throw r.error;
+
+  const map = new Map();
+  (r.data || []).forEach(a => {
+    const rawName = String(a.customer_name || "").trim();
+    const rawPhone = String(a.phone || "").trim();
+    const key = rawPhone ? rawPhone.replace(/\s+/g, "") : rawName.toLowerCase();
+    if (!key) return;
+
+    if (!map.has(key)) {
+      map.set(key, {
+        name: rawName,
+        phone: rawPhone,
+        visits: 0,
+        lastDate: a.starts_at,
+        services: [],
+        notes: []
+      });
+    }
+
+    const c = map.get(key);
+    c.visits += 1;
+    if (!c.name && rawName) c.name = rawName;
+    if (!c.phone && rawPhone) c.phone = rawPhone;
+    if (a.service_name && !c.services.includes(a.service_name)) {
+      c.services.push(a.service_name);
+    }
+    if (a.notes && !c.notes.includes(a.notes)) {
+      c.notes.push(a.notes);
+    }
+  });
+
+  allClients = Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, "el"));
+  renderClients($("clientSearch") ? $("clientSearch").value : "");
+}
+
+function renderClients(query) {
+  const q = String(query || "").trim().toLowerCase();
+  const filtered = allClients.filter(c =>
+    c.name.toLowerCase().includes(q) || c.phone.toLowerCase().includes(q)
+  );
+
+  if ($("clientsCount")) $("clientsCount").textContent = filtered.length;
+  if ($("clientsEmpty")) $("clientsEmpty").hidden = filtered.length > 0;
+
+  if ($("clientList")) {
+    $("clientList").innerHTML = filtered.map((c, idx) => {
+      const lastStr = new Date(c.lastDate).toLocaleDateString("el-GR", {
+        day: "numeric", month: "short", year: "numeric"
+      });
+      return `<div class="service-item" style="display:grid;gap:4px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <strong>${esc(c.name)}</strong>
+          <button type="button" class="secondary" data-book-client="${idx}">＋ Ραντεβού</button>
+        </div>
+        <small>${c.phone ? esc(c.phone) + " · " : ""}${c.visits} ${c.visits === 1 ? "επίσκεψη" : "επισκέψεις"} · Τελευταία: ${lastStr}</small>
+        ${c.services.length ? `<small>Υπηρεσίες: ${esc(c.services.join(", "))}</small>` : ""}
+        ${c.notes.length ? `<small>Σημειώσεις: ${esc(c.notes.join(" | "))}</small>` : ""}
+      </div>`;
+    }).join("");
+
+    document.querySelectorAll("[data-book-client]").forEach(btn => {
+      btn.onclick = () => {
+        const client = filtered[Number(btn.dataset.bookClient)];
+        if (!client) return;
+        $("customer").value = client.name;
+        $("phone").value = client.phone;
+        $("appointmentForm").scrollIntoView({ behavior: "smooth", block: "center" });
+      };
+    });
+  }
+}
+
+if ($("clientSearch")) {
+  $("clientSearch").oninput = e => renderClients(e.target.value);
+}
+
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
