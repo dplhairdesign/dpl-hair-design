@@ -284,6 +284,90 @@ function readOfflineCache() {
   try { return JSON.parse(localStorage.getItem(OFFLINE_CACHE_KEY) || "{}"); } catch (_) { return {}; }
 }
 
+async function updateMonthRevenue(dayVal) {
+  try {
+    if (!navigator.onLine) return;
+    const parts = dayVal.split("-");
+    const y = Number(parts[0]);
+    const m = Number(parts[1]);
+    const firstDay = new Date(y, m - 1, 1, 0, 0, 0).toISOString();
+    const nextMonth = new Date(y, m, 1, 0, 0, 0).toISOString();
+
+    const r = await db.from("appointments")
+      .select("service_price,status")
+      .gte("starts_at", firstDay)
+      .lt("starts_at", nextMonth);
+
+    if (r.error) return;
+    const total = (r.data || [])
+      .filter(a => a.status !== "cancelled")
+      .reduce((sum, a) => sum + Number(a.service_price || 0), 0);
+
+    if ($("monthRevenue")) $("monthRevenue").textContent = total.toFixed(2) + " €";
+  } catch (_) {}
+}
+
+async function moveAppointment(appt) {
+  const curDay = localDayFromIso(appt.starts_at);
+  const curTime = new Date(appt.starts_at).toTimeString().slice(0, 5);
+
+  const newDay = prompt(`Νέα ημερομηνία για ${appt.customer_name} (μορφή ΕΕΕΕ-ΜΜ-ΗΗ):`, curDay);
+  if (!newDay) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(newDay.trim())) {
+    alert("Λάθος μορφή ημερομηνίας. Χρησιμοποίησε ΕΕΕΕ-ΜΜ-ΗΗ (π.χ. 2026-12-16).");
+    return;
+  }
+
+  const newTime = prompt(`Νέα ώρα για ${appt.customer_name} (μορφή ΩΩ:ΛΛ):`, curTime);
+  if (!newTime) return;
+  if (!/^\d{2}:\d{2}$/.test(newTime.trim())) {
+    alert("Λάθος μορφή ώρας. Χρησιμοποίησε ΩΩ:ΛΛ (π.χ. 10:30).");
+    return;
+  }
+
+  const newStarts = new Date(newDay.trim() + "T" + newTime.trim() + ":00");
+  if (Number.isNaN(newStarts.getTime())) {
+    alert("Μη έγκυρη ημερομηνία ή ώρα.");
+    return;
+  }
+
+  try {
+    const [dStart, dEnd] = dateRange(newDay.trim());
+    const existing = await db.from("appointments")
+      .select("id,customer_name,service_name,starts_at")
+      .gte("starts_at", dStart).lt("starts_at", dEnd);
+
+    const aSrv = services.find(s => s.name.trim().toLowerCase() === String(appt.service_name || "").trim().toLowerCase());
+    const dur = aSrv ? Number(aSrv.duration_minutes) : 30;
+    const startMs = newStarts.getTime();
+    const endMs = startMs + dur * 60000;
+
+    const conflict = (existing.data || []).find(other => {
+      if (String(other.id) === String(appt.id)) return false;
+      const oSrv = services.find(s => s.name.trim().toLowerCase() === String(other.service_name || "").trim().toLowerCase());
+      const oDur = oSrv ? Number(oSrv.duration_minutes) : 30;
+      const oStart = new Date(other.starts_at).getTime();
+      const oEnd = oStart + oDur * 60000;
+      return startMs < oEnd && endMs > oStart;
+    });
+
+    if (conflict) {
+      const ok = confirm(`Προσοχή! Υπάρχει ήδη ραντεβού στις ${time(conflict.starts_at)} (${conflict.customer_name}). Να μεταφερθεί παρ' όλα αυτά;`);
+      if (!ok) return;
+    }
+
+    const upd = await db.from("appointments")
+      .update({ starts_at: newStarts.toISOString() })
+      .eq("id", appt.id);
+
+    if (upd.error) throw upd.error;
+    msg("appointmentMsg", `Το ραντεβού μεταφέρθηκε (${newDay.trim()} στις ${newTime.trim()}).`);
+    await loadAppointments();
+  } catch (e) {
+    alert("Σφάλμα μεταφοράς: " + e.message);
+  }
+}
+
 async function loadAppointments() {
   const dayVal = $("day").value;
   let [start, end] = dateRange(dayVal);
@@ -308,12 +392,17 @@ async function loadAppointments() {
   const combined = rows.concat(queuedForDay).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
 
   $("count").textContent = combined.length;
+  const dayTotal = combined.reduce((sum, a) => sum + Number(a.service_price || 0), 0);
+  if ($("dayRevenue")) $("dayRevenue").textContent = dayTotal.toFixed(2) + " €";
+  updateMonthRevenue(dayVal);
+
   $("dayLabel").textContent = new Date(dayVal + "T12:00:00")
     .toLocaleDateString("el-GR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
   $("appointments").innerHTML = combined.map(a => {
     const isOffline = Boolean(a._offlineId);
     const delAttr = isOffline ? `data-del-offline="${a._offlineId}"` : `data-del="${a.id}"`;
+    const moveBtn = isOffline ? "" : `<button type="button" class="secondary" data-move="${a.id}">Μεταφορά</button>`;
     const tagText = isOffline ? "Offline · Αναμονή" : (a.status === "pending" ? "Εκκρεμεί" : "Επιβεβαιωμένο");
     const tagClass = isOffline ? "pending" : (a.status === "pending" ? "pending" : "confirmed");
     return `<article class="appointment">
@@ -321,13 +410,27 @@ async function loadAppointments() {
       <div>
         <strong>${esc(a.customer_name)}</strong>
         <small>${esc(a.service_name)} · ${Number(a.service_price || 0).toFixed(2)} €${a.phone ? " · " + esc(a.phone) : ""}${a.notes ? " · " + esc(a.notes) : ""}</small>
-        <button type="button" class="delete" ${delAttr}>Διαγραφή</button>
+        <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;">
+          ${moveBtn}
+          <button type="button" class="delete" ${delAttr}>Διαγραφή</button>
+        </div>
       </div>
       <span class="tag ${tagClass}">${tagText}</span>
     </article>`;
   }).join("");
 
   $("empty").hidden = combined.length > 0;
+
+  document.querySelectorAll("[data-move]").forEach(b => {
+    b.onclick = () => {
+      if (!navigator.onLine) {
+        alert("Η μεταφορά ραντεβού απαιτεί σύνδεση στο Internet.");
+        return;
+      }
+      const appt = combined.find(x => String(x.id) === String(b.dataset.move));
+      if (appt) moveAppointment(appt);
+    };
+  });
 
   document.querySelectorAll("[data-del]").forEach(b => {
     b.onclick = async () => {
