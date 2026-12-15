@@ -262,37 +262,93 @@ async function handleRejectRequest(reqId, btn) {
   }
 }
 
-async function loadAppointments() {
-  let [start, end] = dateRange($("day").value);
-  let r = await db.from("appointments")
-    .select("id,customer_name,phone,service_name,service_price,starts_at,status,notes")
-    .gte("starts_at", start).lt("starts_at", end).order("starts_at");
-  if (r.error) throw r.error;
+const OFFLINE_QUEUE_KEY = "dpl_offline_appointments_v1";
+const OFFLINE_CACHE_KEY = "dpl_offline_cache_v1";
 
-  let rows = r.data || [];
-  $("count").textContent = rows.length;
-  $("dayLabel").textContent = new Date($("day").value + "T12:00:00")
+function getOfflineQueue() {
+  try { return JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || "[]"); } catch (_) { return []; }
+}
+
+function setOfflineQueue(list) {
+  try { localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(list)); } catch (_) {}
+}
+
+function saveOfflineCache(patch) {
+  try {
+    const prev = JSON.parse(localStorage.getItem(OFFLINE_CACHE_KEY) || "{}");
+    localStorage.setItem(OFFLINE_CACHE_KEY, JSON.stringify(Object.assign(prev, patch)));
+  } catch (_) {}
+}
+
+function readOfflineCache() {
+  try { return JSON.parse(localStorage.getItem(OFFLINE_CACHE_KEY) || "{}"); } catch (_) { return {}; }
+}
+
+async function loadAppointments() {
+  const dayVal = $("day").value;
+  let [start, end] = dateRange(dayVal);
+  let rows = [];
+
+  try {
+    if (!navigator.onLine) throw new Error("offline");
+    let r = await db.from("appointments")
+      .select("id,customer_name,phone,service_name,service_price,starts_at,status,notes")
+      .gte("starts_at", start).lt("starts_at", end).order("starts_at");
+    if (r.error) throw r.error;
+    rows = r.data || [];
+    const cache = readOfflineCache();
+    cache["appts_" + dayVal] = rows;
+    saveOfflineCache(cache);
+  } catch (_) {
+    const cache = readOfflineCache();
+    rows = cache["appts_" + dayVal] || [];
+  }
+
+  const queuedForDay = getOfflineQueue().filter(q => localDayFromIso(q.starts_at) === dayVal);
+  const combined = rows.concat(queuedForDay).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
+
+  $("count").textContent = combined.length;
+  $("dayLabel").textContent = new Date(dayVal + "T12:00:00")
     .toLocaleDateString("el-GR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
-  $("appointments").innerHTML = rows.map(a =>
-    `<article class="appointment">
+  $("appointments").innerHTML = combined.map(a => {
+    const isOffline = Boolean(a._offlineId);
+    const delAttr = isOffline ? `data-del-offline="${a._offlineId}"` : `data-del="${a.id}"`;
+    const tagText = isOffline ? "Offline · Αναμονή" : (a.status === "pending" ? "Εκκρεμεί" : "Επιβεβαιωμένο");
+    const tagClass = isOffline ? "pending" : (a.status === "pending" ? "pending" : "confirmed");
+    return `<article class="appointment">
       <time>${time(a.starts_at)}</time>
       <div>
         <strong>${esc(a.customer_name)}</strong>
         <small>${esc(a.service_name)} · ${Number(a.service_price || 0).toFixed(2)} €${a.phone ? " · " + esc(a.phone) : ""}${a.notes ? " · " + esc(a.notes) : ""}</small>
-        <button type="button" class="delete" data-del="${a.id}">Διαγραφή</button>
+        <button type="button" class="delete" ${delAttr}>Διαγραφή</button>
       </div>
-      <span class="tag ${a.status === "pending" ? "pending" : "confirmed"}">${a.status === "pending" ? "Εκκρεμεί" : "Επιβεβαιωμένο"}</span>
-    </article>`
-  ).join("");
+      <span class="tag ${tagClass}">${tagText}</span>
+    </article>`;
+  }).join("");
 
-  $("empty").hidden = rows.length > 0;
+  $("empty").hidden = combined.length > 0;
+
   document.querySelectorAll("[data-del]").forEach(b => {
     b.onclick = async () => {
+      if (!navigator.onLine) {
+        alert("Η διαγραφή αποθηκευμένων online ραντεβού απαιτεί σύνδεση στο Internet.");
+        return;
+      }
       if (confirm("Να διαγραφεί το ραντεβού;")) {
         let d = await db.from("appointments").delete().eq("id", b.dataset.del);
         if (d.error) alert(d.error.message);
         else loadAppointments();
+      }
+    };
+  });
+
+  document.querySelectorAll("[data-del-offline]").forEach(b => {
+    b.onclick = async () => {
+      if (confirm("Να διαγραφεί το offline ραντεβού;")) {
+        const next = getOfflineQueue().filter(x => x._offlineId !== b.dataset.delOffline);
+        setOfflineQueue(next);
+        await loadAppointments();
       }
     };
   });
