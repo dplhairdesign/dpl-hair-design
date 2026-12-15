@@ -711,6 +711,68 @@ if ($("specialDayForm")) {
   };
 }
 
+let knownRequestIds = null;
+let pollingTimer = null;
+
+async function unlockAudioAndAlerts(playTest) {
+  try {
+    if (!notificationAudio) {
+      notificationAudio = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (notificationAudio.state === "suspended") {
+      await notificationAudio.resume();
+    }
+    if ("Notification" in window && Notification.permission === "default") {
+      await Notification.requestPermission();
+    }
+    if (playTest) {
+      playBookingSound();
+      msg("requestsMsg", "Ο ήχος ειδοποιήσεων είναι ενεργός!");
+    }
+  } catch (e) {
+    if (playTest) msg("requestsMsg", "Δεν υποστηρίζεται ήχος σε αυτόν τον browser.");
+  }
+}
+
+if ($("testSoundBtn")) {
+  $("testSoundBtn").onclick = () => unlockAudioAndAlerts(true);
+}
+
+async function pollNewBookingRequests() {
+  if ($("app").hidden) return;
+  try {
+    const r = await db.from("booking_requests")
+      .select("id,customer_name,status")
+      .eq("status", "pending");
+    if (r.error) return;
+
+    const current = r.data || [];
+    const currentIds = new Set(current.map(x => String(x.id)));
+
+    if (knownRequestIds === null) {
+      knownRequestIds = currentIds;
+      return;
+    }
+
+    const newlyArrived = current.filter(x => !knownRequestIds.has(String(x.id)));
+    knownRequestIds = currentIds;
+
+    if (newlyArrived.length > 0) {
+      playBookingSound();
+      await loadBookingRequests();
+      const names = newlyArrived.map(x => x.customer_name).join(", ");
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification("DPL Hair Design", { body: "Νέο αίτημα ραντεβού από " + names });
+      }
+      msg("requestsMsg", "🔔 Νέο αίτημα ραντεβού από: " + names);
+    }
+  } catch (_) {}
+}
+
+if (!pollingTimer) {
+  pollingTimer = setInterval(pollNewBookingRequests, 20000);
+}
+
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
