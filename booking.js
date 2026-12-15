@@ -55,15 +55,17 @@ async function startBookingPage() {
 
     message.textContent = "Φόρτωση υπηρεσιών και ωραρίου…";
 
-    const [srvRes, hrsRes] = await Promise.all([
+    const [srvRes, hrsRes, spcRes] = await Promise.all([
       db.from("services").select("name,price,duration_minutes").eq("is_active", true).order("id"),
-      db.from("business_hours").select("weekday,start_time,end_time,is_open").order("id")
+      db.from("business_hours").select("weekday,start_time,end_time,is_open").order("id"),
+      db.from("special_days").select("special_date,label,is_open,start_time,end_time").gte("special_date", minDay)
     ]);
 
     if (srvRes.error) throw srvRes.error;
 
     const services = srvRes.data || [];
     const hoursRows = (!hrsRes.error && hrsRes.data && hrsRes.data.length) ? hrsRes.data : DEFAULT_HOURS;
+    const specialRows = (!spcRes.error && spcRes.data) ? spcRes.data : [];
 
     select.innerHTML = '<option value="">Επίλεξε υπηρεσία</option>';
     services.forEach(service => {
@@ -92,8 +94,21 @@ async function startBookingPage() {
       const chosenService = services.find(s => s.name === serviceName);
       const duration = chosenService ? Number(chosenService.duration_minutes) : 30;
 
-      const weekday = new Date(dateVal + "T12:00:00").getDay();
-      const dayShifts = hoursRows.filter(h => Number(h.weekday) === weekday && h.is_open);
+      const special = specialRows.find(s => s.special_date === dateVal);
+      let dayShifts = [];
+
+      if (special) {
+        if (!special.is_open) {
+          const reason = special.label ? ` (${special.label})` : "";
+          timeSelect.innerHTML = `<option value="">Το κατάστημα είναι κλειστό${reason}</option>`;
+          timeSelect.disabled = true;
+          return;
+        }
+        dayShifts = [{ start_time: special.start_time, end_time: special.end_time, is_open: true }];
+      } else {
+        const weekday = new Date(dateVal + "T12:00:00").getDay();
+        dayShifts = hoursRows.filter(h => Number(h.weekday) === weekday && h.is_open);
+      }
 
       if (!dayShifts.length) {
         timeSelect.innerHTML = '<option value="">Το κατάστημα είναι κλειστό αυτή την ημέρα</option>';
