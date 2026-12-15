@@ -41,7 +41,6 @@ function localDayFromIso(iso) {
   return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }
 
-// Ενεργοποίηση ήχου και άδειας ειδοποιήσεων μετά από πάτημα του χρήστη
 document.addEventListener("click", async () => {
   try {
     if (!notificationAudio) {
@@ -60,10 +59,8 @@ document.addEventListener("click", async () => {
 
 function playBookingSound() {
   if (!notificationAudio || notificationAudio.state !== "running") return;
-
   const oscillator = notificationAudio.createOscillator();
   const gain = notificationAudio.createGain();
-
   oscillator.connect(gain);
   gain.connect(notificationAudio.destination);
   oscillator.frequency.value = 880;
@@ -74,7 +71,6 @@ function playBookingSound() {
 
 function enableBookingAlerts() {
   if (bookingChannel) return;
-
   bookingChannel = db.channel("new-booking-requests")
     .on("postgres_changes", {
       event: "INSERT",
@@ -83,18 +79,15 @@ function enableBookingAlerts() {
     }, async payload => {
       const request = payload.new;
       playBookingSound();
-
       if ("Notification" in window && Notification.permission === "granted") {
         new Notification("DPL Hair Design", {
           body: "Νέο αίτημα ραντεβού από " + request.customer_name
         });
       }
-
       await loadBookingRequests();
       alert("Νέο αίτημα ραντεβού από " + request.customer_name);
     })
     .subscribe(status => {
-      console.log("Booking notifications:", status);
       if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
         $("connectionLabel").textContent = "Πρόβλημα ειδοποιήσεων";
       }
@@ -105,30 +98,8 @@ async function loadServices() {
   let r = await db.from("services")
     .select("id,name,price,duration_minutes,is_active")
     .order("id");
-
   if (r.error) throw r.error;
   services = r.data || [];
-
-  if (!services.length) {
-    const seed = [
-      ["Ανδρικό κούρεμα", 12, 30],
-      ["Παιδικό κούρεμα", 8, 20],
-      ["Κούρεμα + γένια", 12, 40],
-      ["Γένια / γενειάδα", 6, 15],
-      ["Καθάρισμα αυχένα (ξυραφάκι)", 6, 10]
-    ].map(x => ({
-      name: x[0], price: x[1], duration_minutes: x[2], is_active: true
-    }));
-
-    let ins = await db.from("services").insert(seed);
-    if (ins.error) throw ins.error;
-
-    r = await db.from("services")
-      .select("id,name,price,duration_minutes,is_active")
-      .order("id");
-    if (r.error) throw r.error;
-    services = r.data || [];
-  }
 
   $("service").innerHTML = services
     .filter(s => s.is_active)
@@ -163,7 +134,6 @@ async function loadBookingRequests() {
     .select("id,customer_name,phone,service_name,requested_at,notes,status,created_at")
     .eq("status", "pending")
     .order("requested_at", { ascending: true });
-
   if (r.error) throw r.error;
 
   pendingRequests = r.data || [];
@@ -189,27 +159,19 @@ async function loadBookingRequests() {
   document.querySelectorAll("[data-approve]").forEach(b => {
     b.onclick = () => handleApproveRequest(b.dataset.approve, b);
   });
-
   document.querySelectorAll("[data-reject]").forEach(b => {
     b.onclick = () => handleRejectRequest(b.dataset.reject, b);
   });
 }
-
 async function handleApproveRequest(reqId, btn) {
   const req = pendingRequests.find(x => String(x.id) === String(reqId));
   if (!req) return;
-
   const card = btn.closest("article");
   card.querySelectorAll("button").forEach(b => b.disabled = true);
   msg("requestsMsg", "Έλεγχος διαθεσιμότητας…");
 
   try {
-    // 1. Έλεγχος αν το αίτημα είναι ακόμα pending (αποφυγή διπλής έγκρισης)
-    const fresh = await db.from("booking_requests")
-      .select("id,status")
-      .eq("id", req.id)
-      .single();
-
+    const fresh = await db.from("booking_requests").select("id,status").eq("id", req.id).single();
     if (fresh.error) throw fresh.error;
     if (fresh.data.status !== "pending") {
       msg("requestsMsg", "Το αίτημα έχει ήδη διεκπεραιωθεί.");
@@ -217,7 +179,6 @@ async function handleApproveRequest(reqId, btn) {
       return;
     }
 
-    // 2. Εύρεση διάρκειας και τιμής υπηρεσίας
     const matchedService = services.find(
       s => s.name.trim().toLowerCase() === String(req.service_name || "").trim().toLowerCase()
     );
@@ -225,15 +186,12 @@ async function handleApproveRequest(reqId, btn) {
     const reqPrice = matchedService ? Number(matchedService.price) : 0;
     const reqServiceId = matchedService ? matchedService.id : null;
 
-    // 3. Έλεγχος σύγκρουσης με υπάρχοντα ραντεβού της ίδιας ημέρας
     const reqDay = localDayFromIso(req.requested_at);
     const [dayStart, dayEnd] = dateRange(reqDay);
-
     const existing = await db.from("appointments")
       .select("id,customer_name,service_name,starts_at,status")
       .gte("starts_at", dayStart)
       .lt("starts_at", dayEnd);
-
     if (existing.error) throw existing.error;
 
     const reqStartMs = new Date(req.requested_at).getTime();
@@ -260,7 +218,6 @@ async function handleApproveRequest(reqId, btn) {
       }
     }
 
-    // 4. Δημιουργία ραντεβού στον πίνακα appointments
     const ins = await db.from("appointments").insert({
       customer_name: req.customer_name,
       phone: req.phone || null,
@@ -271,24 +228,177 @@ async function handleApproveRequest(reqId, btn) {
       status: "confirmed",
       notes: req.notes || null
     });
-
     if (ins.error) throw ins.error;
 
-    // 5. Ενημέρωση του αιτήματος σε approved
-    const upd = await db.from("booking_requests")
-      .update({ status: "approved" })
-      .eq("id", req.id);
-
+    const upd = await db.from("booking_requests").update({ status: "approved" }).eq("id", req.id);
     if (upd.error) throw upd.error;
 
     msg("requestsMsg", `Το ραντεβού για ${req.customer_name} εγκρίθηκε!`);
     await loadBookingRequests();
-    if ($("day").value === reqDay) {
-      await loadAppointments();
-    }
+    if ($("day").value === reqDay) await loadAppointments();
   } catch (e) {
     msg("requestsMsg", "Σφάλμα έγκρισης: " + e.message);
     card.querySelectorAll("button").forEach(b => b.disabled = false);
   }
+}
+
+async function handleRejectRequest(reqId, btn) {
+  const req = pendingRequests.find(x => String(x.id) === String(reqId));
+  if (!req) return;
+  if (!confirm(`Να απορριφθεί το αίτημα του/της ${req.customer_name};`)) return;
+
+  const card = btn.closest("article");
+  card.querySelectorAll("button").forEach(b => b.disabled = true);
+  msg("requestsMsg", "Ενημέρωση…");
+
+  try {
+    const upd = await db.from("booking_requests").update({ status: "rejected" }).eq("id", req.id);
+    if (upd.error) throw upd.error;
+    msg("requestsMsg", `Το αίτημα του/της ${req.customer_name} απορρίφθηκε.`);
+    await loadBookingRequests();
+  } catch (e) {
+    msg("requestsMsg", "Σφάλμα απόρριψης: " + e.message);
+    card.querySelectorAll("button").forEach(b => b.disabled = false);
+  }
+}
+
+async function loadAppointments() {
+  let [start, end] = dateRange($("day").value);
+  let r = await db.from("appointments")
+    .select("id,customer_name,phone,service_name,service_price,starts_at,status,notes")
+    .gte("starts_at", start).lt("starts_at", end).order("starts_at");
+  if (r.error) throw r.error;
+
+  let rows = r.data || [];
+  $("count").textContent = rows.length;
+  $("dayLabel").textContent = new Date($("day").value + "T12:00:00")
+    .toLocaleDateString("el-GR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+  $("appointments").innerHTML = rows.map(a =>
+    `<article class="appointment">
+      <time>${time(a.starts_at)}</time>
+      <div>
+        <strong>${esc(a.customer_name)}</strong>
+        <small>${esc(a.service_name)} · ${Number(a.service_price || 0).toFixed(2)} €${a.phone ? " · " + esc(a.phone) : ""}${a.notes ? " · " + esc(a.notes) : ""}</small>
+        <button type="button" class="delete" data-del="${a.id}">Διαγραφή</button>
+      </div>
+      <span class="tag ${a.status === "pending" ? "pending" : "confirmed"}">${a.status === "pending" ? "Εκκρεμεί" : "Επιβεβαιωμένο"}</span>
+    </article>`
+  ).join("");
+
+  $("empty").hidden = rows.length > 0;
+  document.querySelectorAll("[data-del]").forEach(b => {
+    b.onclick = async () => {
+      if (confirm("Να διαγραφεί το ραντεβού;")) {
+        let d = await db.from("appointments").delete().eq("id", b.dataset.del);
+        if (d.error) alert(d.error.message);
+        else loadAppointments();
+      }
+    };
+  });
+}
+
+async function refresh() {
+  await loadServices();
+  await loadBookingRequests();
+  await loadAppointments();
+}
+
+function show(on) {
+  $("loginPanel").hidden = on;
+  $("app").hidden = !on;
+  $("connectionLabel").textContent = on ? "Συνδεδεμένο online" : "Απαιτείται σύνδεση";
+}
+
+$("loginForm").onsubmit = async e => {
+  e.preventDefault();
+  msg("loginMsg", "Γίνεται σύνδεση…");
+  let r = await db.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+  if (r.error) msg("loginMsg", "Σφάλμα σύνδεσης: " + r.error.message);
+};
+
+$("logout").onclick = async () => {
+  let r = await db.auth.signOut();
+  if (r.error) alert(r.error.message);
+};
+
+$("refreshRequests").onclick = () => {
+  msg("requestsMsg", "Ανανέωση…");
+  loadBookingRequests().then(() => msg("requestsMsg", "")).catch(e => msg("requestsMsg", "Σφάλμα: " + e.message));
+};
+
+$("day").onchange = () => loadAppointments().catch(e => alert(e.message));
+
+$("appointmentForm").onsubmit = async e => {
+  e.preventDefault();
+  msg("appointmentMsg", "Αποθήκευση…");
+  let s = services.find(x => String(x.id) === $("service").value);
+  if (!s) { msg("appointmentMsg", "Δεν υπάρχει ενεργή υπηρεσία."); return; }
+  let starts = new Date($("day").value + "T" + $("time").value + ":00").toISOString();
+  let r = await db.from("appointments").insert({
+    customer_name: $("customer").value.trim(),
+    phone: $("phone").value.trim() || null,
+    service_id: s.id,
+    service_name: s.name,
+    service_price: s.price,
+    starts_at: starts,
+    status: $("status").value,
+    notes: $("notes").value.trim() || null
+  });
+  if (r.error) { msg("appointmentMsg", "Σφάλμα: " + r.error.message); return; }
+  e.target.reset();
+  $("time").value = "09:00";
+  msg("appointmentMsg", "Το ραντεβού αποθηκεύτηκε online.");
+  await loadAppointments();
+};
+
+$("serviceForm").onsubmit = async e => {
+  e.preventDefault();
+  msg("serviceMsg", "Αποθήκευση…");
+  let id = $("serviceId").value;
+  let v = {
+    name: $("serviceName").value.trim(),
+    price: Number($("servicePrice").value),
+    duration_minutes: Number($("serviceDuration").value),
+    is_active: $("serviceActive").checked
+  };
+  let r = id ? await db.from("services").update(v).eq("id", id) : await db.from("services").insert(v);
+  if (r.error) { msg("serviceMsg", "Σφάλμα: " + r.error.message); return; }
+  e.target.reset();
+  $("serviceId").value = "";
+  $("saveService").textContent = "Αποθήκευση υπηρεσίας";
+  msg("serviceMsg", "Η υπηρεσία αποθηκεύτηκε.");
+  await loadServices();
+};
+
+$("clearService").onclick = () => {
+  $("serviceForm").reset();
+  $("serviceId").value = "";
+  $("saveService").textContent = "Αποθήκευση υπηρεσίας";
+  msg("serviceMsg", "");
+};
+
+db.auth.onAuthStateChange(async (_event, session) => {
+  show(!!session);
+  if (session) {
+    enableBookingAlerts();
+    try { await refresh(); } catch (e) { alert("Σφάλμα φόρτωσης: " + e.message); }
+  } else if (bookingChannel) {
+    db.removeChannel(bookingChannel);
+    bookingChannel = null;
+  }
+});
+
+(async () => {
+  let r = await db.auth.getSession();
+  show(!!r.data.session);
+  if (r.data.session) {
+    enableBookingAlerts();
+    try { await refresh(); } catch (e) { alert(e.message); }
+  }
+})();
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
 
