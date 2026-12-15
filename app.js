@@ -428,15 +428,18 @@ async function loadBusinessHours() {
       }
     });
     const ins = await db.from("business_hours").insert(seed);
-    if (ins.error) {
-      msg("hoursMsg", "Σημείωση βάσης: " + ins.error.message);
-    } else {
+    if (!ins.error) {
       r = await db.from("business_hours").select("id,weekday,start_time,end_time,is_open").order("id");
       rows = r.data || [];
     }
   }
 
-  $("hoursList").innerHTML = WEEKDAYS.map(w => {
+  const list = $("hoursList");
+  list.style.display = "grid";
+  list.style.gridTemplateColumns = "repeat(auto-fit, minmax(260px, 1fr))";
+  list.style.gap = "12px";
+
+  list.innerHTML = WEEKDAYS.map(w => {
     const dayRows = rows.filter(x => Number(x.weekday) === w.day);
     const isOpen = dayRows.length ? dayRows.some(x => x.is_open) : w.open;
     const openShifts = dayRows.filter(x => x.is_open);
@@ -445,22 +448,23 @@ async function loadBusinessHours() {
     const s2 = openShifts[1] ? String(openShifts[1].start_time).slice(0, 5) : (dayRows.length ? "" : w.s2);
     const e2 = openShifts[1] ? String(openShifts[1].end_time).slice(0, 5) : (dayRows.length ? "" : w.e2);
 
-    return `<div class="service-item" data-weekday="${w.day}" style="display:grid;gap:6px;">
+    return `<div class="service-item" data-weekday="${w.day}" style="display:grid;gap:8px;min-width:0;width:100%;box-sizing:border-box;">
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <strong>${w.name}</strong>
         <label style="display:flex;align-items:center;gap:6px;margin:0;"><input type="checkbox" class="hr-open" ${isOpen ? "checked" : ""}> Ανοιχτό</label>
       </div>
-      <div class="two" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        <label>1η βάρδια Από<input type="time" class="hr-s1" value="${s1}"></label>
-        <label>Έως<input type="time" class="hr-e1" value="${e1}"></label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <label style="min-width:0;">1η βάρδια Από<input type="time" class="hr-s1" value="${s1}" style="width:100%;box-sizing:border-box;"></label>
+        <label style="min-width:0;">Έως<input type="time" class="hr-e1" value="${e1}" style="width:100%;box-sizing:border-box;"></label>
       </div>
-      <div class="two" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        <label>2η βάρδια Από<input type="time" class="hr-s2" value="${s2}"></label>
-        <label>Έως<input type="time" class="hr-e2" value="${e2}"></label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <label style="min-width:0;">2η βάρδια Από<input type="time" class="hr-s2" value="${s2}" style="width:100%;box-sizing:border-box;"></label>
+        <label style="min-width:0;">Έως<input type="time" class="hr-e2" value="${e2}" style="width:100%;box-sizing:border-box;"></label>
       </div>
     </div>`;
   }).join("");
 }
+
 
 $("hoursForm").onsubmit = async e => {
   e.preventDefault();
