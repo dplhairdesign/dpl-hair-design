@@ -512,14 +512,32 @@ $("hoursForm").onsubmit = async e => {
 let allClients = [];
 
 async function loadClients() {
-  const r = await db.from("appointments")
-    .select("customer_name,phone,service_name,starts_at,status,notes")
-    .order("starts_at", { ascending: false });
+  const [appRes, cliRes] = await Promise.all([
+    db.from("appointments").select("customer_name,phone,service_name,starts_at,status,notes").order("starts_at", { ascending: false }),
+    db.from("clients").select("id,name,phone,notes,created_at").order("name")
+  ]);
 
-  if (r.error) throw r.error;
+  if (appRes.error) throw appRes.error;
 
   const map = new Map();
-  (r.data || []).forEach(a => {
+
+  (cliRes.data || []).forEach(c => {
+    const rawName = String(c.name || "").trim();
+    const rawPhone = String(c.phone || "").trim();
+    const key = rawPhone ? rawPhone.replace(/\s+/g, "") : rawName.toLowerCase();
+    if (!key) return;
+
+    map.set(key, {
+      name: rawName,
+      phone: rawPhone,
+      visits: 0,
+      lastDate: null,
+      services: [],
+      notes: c.notes ? [String(c.notes).trim()] : []
+    });
+  });
+
+  (appRes.data || []).forEach(a => {
     const rawName = String(a.customer_name || "").trim();
     const rawPhone = String(a.phone || "").trim();
     const key = rawPhone ? rawPhone.replace(/\s+/g, "") : rawName.toLowerCase();
@@ -538,6 +556,7 @@ async function loadClients() {
 
     const c = map.get(key);
     c.visits += 1;
+    if (!c.lastDate) c.lastDate = a.starts_at;
     if (!c.name && rawName) c.name = rawName;
     if (!c.phone && rawPhone) c.phone = rawPhone;
     if (a.service_name && !c.services.includes(a.service_name)) {
@@ -563,15 +582,15 @@ function renderClients(query) {
 
   if ($("clientList")) {
     $("clientList").innerHTML = filtered.map((c, idx) => {
-      const lastStr = new Date(c.lastDate).toLocaleDateString("el-GR", {
-        day: "numeric", month: "short", year: "numeric"
-      });
+      const lastStr = c.lastDate
+        ? " · Τελευταία: " + new Date(c.lastDate).toLocaleDateString("el-GR", { day: "numeric", month: "short", year: "numeric" })
+        : "";
       return `<div class="service-item" style="display:grid;gap:4px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
           <strong>${esc(c.name)}</strong>
           <button type="button" class="secondary" data-book-client="${idx}">＋ Ραντεβού</button>
         </div>
-        <small>${c.phone ? esc(c.phone) + " · " : ""}${c.visits} ${c.visits === 1 ? "επίσκεψη" : "επισκέψεις"} · Τελευταία: ${lastStr}</small>
+        <small>${c.phone ? esc(c.phone) + " · " : ""}${c.visits} ${c.visits === 1 ? "επίσκεψη" : "επισκέψεις"}${lastStr}</small>
         ${c.services.length ? `<small>Υπηρεσίες: ${esc(c.services.join(", "))}</small>` : ""}
         ${c.notes.length ? `<small>Σημειώσεις: ${esc(c.notes.join(" | "))}</small>` : ""}
       </div>`;
@@ -591,6 +610,27 @@ function renderClients(query) {
 
 if ($("clientSearch")) {
   $("clientSearch").oninput = e => renderClients(e.target.value);
+}
+
+if ($("clientForm")) {
+  $("clientForm").onsubmit = async e => {
+    e.preventDefault();
+    msg("clientMsg", "Αποθήκευση πελάτη…");
+
+    const name = $("newClientName").value.trim();
+    const phone = $("newClientPhone").value.trim() || null;
+    const notes = $("newClientNotes").value.trim() || null;
+
+    const ins = await db.from("clients").insert({ name, phone, notes });
+    if (ins.error) {
+      msg("clientMsg", "Σφάλμα: " + ins.error.message);
+      return;
+    }
+
+    e.target.reset();
+    msg("clientMsg", "Ο πελάτης προστέθηκε!");
+    await loadClients();
+  };
 }
 
 if ("serviceWorker" in navigator) {
