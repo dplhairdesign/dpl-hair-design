@@ -400,6 +400,110 @@ db.auth.onAuthStateChange(async (_event, session) => {
   }
 })();
 
+const WEEKDAYS = [
+  { day: 1, name: "Δευτέρα", s1: "09:00", e1: "14:00", s2: "17:00", e2: "21:00", open: true },
+  { day: 2, name: "Τρίτη", s1: "09:00", e1: "14:00", s2: "17:00", e2: "21:00", open: true },
+  { day: 3, name: "Τετάρτη", s1: "09:00", e1: "14:00", s2: "", e2: "", open: true },
+  { day: 4, name: "Πέμπτη", s1: "09:00", e1: "14:00", s2: "17:00", e2: "21:00", open: true },
+  { day: 5, name: "Παρασκευή", s1: "09:00", e1: "14:00", s2: "17:00", e2: "21:00", open: true },
+  { day: 6, name: "Σάββατο", s1: "09:00", e1: "14:00", s2: "", e2: "", open: true },
+  { day: 0, name: "Κυριακή", s1: "09:00", e1: "14:00", s2: "", e2: "", open: false }
+];
+
+async function loadBusinessHours() {
+  let r = await db.from("business_hours").select("id,weekday,start_time,end_time,is_open").order("id");
+  if (r.error) throw r.error;
+  let rows = r.data || [];
+
+  if (!rows.length) {
+    const seed = [];
+    WEEKDAYS.forEach(w => {
+      if (!w.open) {
+        seed.push({ weekday: w.day, start_time: "09:00", end_time: "14:00", is_open: false });
+      } else {
+        seed.push({ weekday: w.day, start_time: w.s1, end_time: w.e1, is_open: true });
+        if (w.s2 && w.e2) {
+          seed.push({ weekday: w.day, start_time: w.s2, end_time: w.e2, is_open: true });
+        }
+      }
+    });
+    const ins = await db.from("business_hours").insert(seed);
+    if (ins.error) {
+      msg("hoursMsg", "Σημείωση βάσης: " + ins.error.message);
+    } else {
+      r = await db.from("business_hours").select("id,weekday,start_time,end_time,is_open").order("id");
+      rows = r.data || [];
+    }
+  }
+
+  $("hoursList").innerHTML = WEEKDAYS.map(w => {
+    const dayRows = rows.filter(x => Number(x.weekday) === w.day);
+    const isOpen = dayRows.length ? dayRows.some(x => x.is_open) : w.open;
+    const openShifts = dayRows.filter(x => x.is_open);
+    const s1 = openShifts[0] ? String(openShifts[0].start_time).slice(0, 5) : w.s1;
+    const e1 = openShifts[0] ? String(openShifts[0].end_time).slice(0, 5) : w.e1;
+    const s2 = openShifts[1] ? String(openShifts[1].start_time).slice(0, 5) : (dayRows.length ? "" : w.s2);
+    const e2 = openShifts[1] ? String(openShifts[1].end_time).slice(0, 5) : (dayRows.length ? "" : w.e2);
+
+    return `<div class="service-item" data-weekday="${w.day}" style="display:grid;gap:6px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong>${w.name}</strong>
+        <label style="display:flex;align-items:center;gap:6px;margin:0;"><input type="checkbox" class="hr-open" ${isOpen ? "checked" : ""}> Ανοιχτό</label>
+      </div>
+      <div class="two" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <label>1η βάρδια Από<input type="time" class="hr-s1" value="${s1}"></label>
+        <label>Έως<input type="time" class="hr-e1" value="${e1}"></label>
+      </div>
+      <div class="two" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <label>2η βάρδια Από<input type="time" class="hr-s2" value="${s2}"></label>
+        <label>Έως<input type="time" class="hr-e2" value="${e2}"></label>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+$("hoursForm").onsubmit = async e => {
+  e.preventDefault();
+  msg("hoursMsg", "Αποθήκευση ωραρίου…");
+
+  try {
+    const newRows = [];
+    document.querySelectorAll("[data-weekday]").forEach(el => {
+      const day = Number(el.dataset.weekday);
+      const isOpen = el.querySelector(".hr-open").checked;
+      const s1 = el.querySelector(".hr-s1").value;
+      const e1 = el.querySelector(".hr-e1").value;
+      const s2 = el.querySelector(".hr-s2").value;
+      const e2 = el.querySelector(".hr-e2").value;
+
+      if (!isOpen) {
+        newRows.push({ weekday: day, start_time: "09:00", end_time: "14:00", is_open: false });
+      } else {
+        if (s1 && e1 && e1 > s1) {
+          newRows.push({ weekday: day, start_time: s1, end_time: e1, is_open: true });
+        }
+        if (s2 && e2 && e2 > s2) {
+          newRows.push({ weekday: day, start_time: s2, end_time: e2, is_open: true });
+        }
+        if (!newRows.some(r => r.weekday === day)) {
+          throw new Error("Συμπλήρωσε έγκυρη 1η βάρδια για όλες τις ανοιχτές ημέρες.");
+        }
+      }
+    });
+
+    const del = await db.from("business_hours").delete().gte("id", 0);
+    if (del.error) throw del.error;
+
+    const ins = await db.from("business_hours").insert(newRows);
+    if (ins.error) throw ins.error;
+
+    msg("hoursMsg", "Το ωράριο αποθηκεύτηκε!");
+    await loadBusinessHours();
+  } catch (err) {
+    msg("hoursMsg", "Σφάλμα: " + err.message);
+  }
+};
+
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
