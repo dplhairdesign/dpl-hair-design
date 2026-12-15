@@ -303,6 +303,7 @@ async function refresh() {
   await loadBookingRequests();
   await loadAppointments();
   await loadBusinessHours();
+  await loadClients();
 }
 
 
