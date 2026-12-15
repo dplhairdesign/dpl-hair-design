@@ -704,7 +704,6 @@ $("hoursForm").onsubmit = async e => {
 let allClients = [];
 
 async function loadClients() {
-async function loadClients() {
   const [appRes, cliRes] = await Promise.all([
     db.from("appointments").select("customer_name,phone,service_name,starts_at,status,notes").order("starts_at", { ascending: false }),
     db.from("clients").select("id,name,phone,notes,created_at").order("name")
