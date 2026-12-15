@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#171717">
+  <link rel="manifest" href="manifest-booking.webmanifest">
   <title>Κρατήσεις | DPL Hair Design</title>
   <link rel="icon" href="icon.svg">
   <link rel="stylesheet" href="styles.css">
@@ -22,6 +23,10 @@
       <p class="eyebrow">DPL HAIR DESIGN</p>
       <h1>Κλείσε το ραντεβού σου.</h1>
       <p>Στείλε το αίτημά σου και θα επικοινωνήσουμε μαζί σου για επιβεβαίωση.</p>
+      <div id="installBox" style="margin-top:12px;">
+        <button type="button" id="installAppBtn" class="secondary">📲 Εγκατάσταση στο κινητό</button>
+        <p id="installHint" class="muted" style="margin-top:6px;font-size:0.9em;" hidden></p>
+      </div>
     </section>
 
     <form id="bookingForm" class="panel booking-form">
@@ -54,6 +59,11 @@
   </main>
 
   <script>document.write('<scr'+'ipt src="https://cdn.'+'jsdelivr.net/npm/@supabase/supabase-js@2"></scr'+'ipt>');</script>
-  <script src="booking.js?v=4"></script>
+  <script src="booking.js?v=5"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  </script>
 </body>
 </html>
