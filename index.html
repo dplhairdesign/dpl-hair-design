@@ -109,4 +109,31 @@
     <div class="back-bar"><button type="button" class="back-btn" onclick="openPage('home')">← Αρχική</button><strong>Ρυθμίσεις Ωραρίου</strong></div>
     <section class="panel hours-panel"><div class="panel-head"><h2>Ωράριο λειτουργίας</h2></div><form id="hoursForm"><div id="hoursList"></div><div class="actions" style="margin-top:12px;"><button type="submit" id="saveHours" class="primary">Αποθήκευση ωραρίου</button></div><p id="hoursMsg" class="message"></p></form></section>
 
-    <section class="panel special-panel" style="margin-top:14px;"><div class="panel-head"><h2>Αργίες &amp; έκτακτες ημέρες</h2></div>
+        <section class="panel special-panel" style="margin-top:14px;"><div class="panel-head"><h2>Αργίες &amp; έκτακτες ημέρες</h2></div>
+    <form id="specialDayForm" class="service-editor" style="margin-bottom:12px;">
+      <label>Ημερομηνία<input id="specialDate" type="date" required></label>
+      <label>Περιγραφή (π.χ. Αργία, Διακοπές, Μισή μέρα)<input id="specialLabel" maxlength="80"></label>
+      <label class="check"><input id="specialIsOpen" type="checkbox"> Ανοιχτό με ειδικό ωράριο</label>
+      <div id="specialTimeFields" class="two" hidden>
+        <label>Από<input id="specialStart" type="time" value="09:00"></label>
+        <label>Έως<input id="specialEnd" type="time" value="14:00"></label>
+      </div>
+      <button class="primary">＋ Αποθήκευση ημέρας</button>
+      <p id="specialMsg" class="message"></p>
+    </form>
+    <div id="specialDaysList" style="display:grid;gap:8px;"></div>
+    <p id="specialEmpty" class="empty">Δεν έχουν οριστεί αργίες ή έκτακτες ημέρες.</p></section>
+  </div>
+</div></main>
+<script>
+function openPage(name) {
+  ["home", "appointments", "clients", "services", "settings"].forEach(function(p) {
+    var el = document.getElementById("view-" + p);
+    if (el) el.hidden = (p !== name);
+  });
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+</script>
+<script>document.write('<scr'+'ipt src="https://cdn.'+'jsdelivr.net/npm/@supabase/supabase-js@2"></scr'+'ipt>');</script>
+<script src="app.js?v=34"></script>
+</body></html>
