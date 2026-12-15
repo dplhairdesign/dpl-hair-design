@@ -766,10 +766,27 @@ async function loadClients() {
 }
 
 function renderClients(query) {
+function getHiddenClients() {
+  try { return JSON.parse(localStorage.getItem("dpl_hidden_clients_v1") || "[]"); } catch (_) { return []; }
+}
+
+function addHiddenClient(key) {
+  const list = getHiddenClients();
+  if (!list.includes(key)) {
+    list.push(key);
+    try { localStorage.setItem("dpl_hidden_clients_v1", JSON.stringify(list)); } catch (_) {}
+  }
+}
+
+function renderClients(query) {
   const q = String(query || "").trim().toLowerCase();
-  const filtered = allClients.filter(c =>
-    c.name.toLowerCase().includes(q) || c.phone.toLowerCase().includes(q)
-  );
+  const hiddenKeys = getHiddenClients();
+
+  const filtered = allClients.filter(c => {
+    const key = c.phone ? c.phone.replace(/\s+/g, "") : c.name.toLowerCase();
+    if (!c.clientId && hiddenKeys.includes(key)) return false;
+    return c.name.toLowerCase().includes(q) || c.phone.toLowerCase().includes(q);
+  });
 
   if ($("clientsCount")) $("clientsCount").textContent = filtered.length;
   if ($("clientsEmpty")) $("clientsEmpty").hidden = filtered.length > 0;
@@ -779,15 +796,13 @@ function renderClients(query) {
       const lastStr = c.lastDate
         ? " · Τελευταία: " + new Date(c.lastDate).toLocaleDateString("el-GR", { day: "numeric", month: "short", year: "numeric" })
         : "";
-      const delBtn = c.clientId
-        ? `<button type="button" class="delete" data-del-client="${c.clientId}">Διαγραφή</button>`
-        : "";
+      const key = c.phone ? c.phone.replace(/\s+/g, "") : c.name.toLowerCase();
       return `<div class="service-item" style="display:grid;gap:4px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <strong>${esc(c.name)}</strong>
           <div style="display:flex;gap:6px;">
             <button type="button" class="secondary" data-book-client="${idx}">＋ Ραντεβού</button>
-            ${delBtn}
+            <button type="button" class="delete" data-del-any-client="${idx}">Διαγραφή</button>
           </div>
         </div>
         <small>${c.phone ? esc(c.phone) + " · " : ""}${c.visits} ${c.visits === 1 ? "επίσκεψη" : "επισκέψεις"}${lastStr}</small>
@@ -802,20 +817,30 @@ function renderClients(query) {
         if (!client) return;
         $("customer").value = client.name;
         $("phone").value = client.phone;
+        if (typeof openPage === "function") openPage("appointments");
         $("appointmentForm").scrollIntoView({ behavior: "smooth", block: "center" });
       };
     });
 
-    document.querySelectorAll("[data-del-client]").forEach(btn => {
+    document.querySelectorAll("[data-del-any-client]").forEach(btn => {
       btn.onclick = async () => {
-        if (!confirm("Να διαγραφεί αυτός ο πελάτης από το πελατολόγιο;")) return;
-        const del = await db.from("clients").delete().eq("id", btn.dataset.delClient);
-        if (del.error) {
-          alert("Σφάλμα διαγραφής: " + del.error.message);
-        } else {
-          msg("clientMsg", "Ο πελάτης διαγράφηκε.");
-          await loadClients();
+        const client = filtered[Number(btn.dataset.delAnyClient)];
+        if (!client) return;
+        if (!confirm(`Να διαγραφεί ο πελάτης «${client.name}» από το πελατολόγιο;`)) return;
+
+        const key = client.phone ? client.phone.replace(/\s+/g, "") : client.name.toLowerCase();
+        addHiddenClient(key);
+
+        if (client.clientId) {
+          const del = await db.from("clients").delete().eq("id", client.clientId);
+          if (del.error) {
+            alert("Σφάλμα διαγραφής: " + del.error.message);
+            return;
+          }
         }
+
+        msg("clientMsg", "Ο πελάτης αφαιρέθηκε από το πελατολόγιο.");
+        await loadClients();
       };
     });
   }
