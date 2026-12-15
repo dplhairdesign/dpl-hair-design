@@ -704,6 +704,7 @@ $("hoursForm").onsubmit = async e => {
 let allClients = [];
 
 async function loadClients() {
+async function loadClients() {
   const [appRes, cliRes] = await Promise.all([
     db.from("appointments").select("customer_name,phone,service_name,starts_at,status,notes").order("starts_at", { ascending: false }),
     db.from("clients").select("id,name,phone,notes,created_at").order("name")
@@ -720,6 +721,7 @@ async function loadClients() {
     if (!key) return;
 
     map.set(key, {
+      clientId: c.id,
       name: rawName,
       phone: rawPhone,
       visits: 0,
@@ -737,6 +739,7 @@ async function loadClients() {
 
     if (!map.has(key)) {
       map.set(key, {
+        clientId: null,
         name: rawName,
         phone: rawPhone,
         visits: 0,
@@ -777,10 +780,16 @@ function renderClients(query) {
       const lastStr = c.lastDate
         ? " · Τελευταία: " + new Date(c.lastDate).toLocaleDateString("el-GR", { day: "numeric", month: "short", year: "numeric" })
         : "";
+      const delBtn = c.clientId
+        ? `<button type="button" class="delete" data-del-client="${c.clientId}">Διαγραφή</button>`
+        : "";
       return `<div class="service-item" style="display:grid;gap:4px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <strong>${esc(c.name)}</strong>
-          <button type="button" class="secondary" data-book-client="${idx}">＋ Ραντεβού</button>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="secondary" data-book-client="${idx}">＋ Ραντεβού</button>
+            ${delBtn}
+          </div>
         </div>
         <small>${c.phone ? esc(c.phone) + " · " : ""}${c.visits} ${c.visits === 1 ? "επίσκεψη" : "επισκέψεις"}${lastStr}</small>
         ${c.services.length ? `<small>Υπηρεσίες: ${esc(c.services.join(", "))}</small>` : ""}
@@ -795,6 +804,19 @@ function renderClients(query) {
         $("customer").value = client.name;
         $("phone").value = client.phone;
         $("appointmentForm").scrollIntoView({ behavior: "smooth", block: "center" });
+      };
+    });
+
+    document.querySelectorAll("[data-del-client]").forEach(btn => {
+      btn.onclick = async () => {
+        if (!confirm("Να διαγραφεί αυτός ο πελάτης από το πελατολόγιο;")) return;
+        const del = await db.from("clients").delete().eq("id", btn.dataset.delClient);
+        if (del.error) {
+          alert("Σφάλμα διαγραφής: " + del.error.message);
+        } else {
+          msg("clientMsg", "Ο πελάτης διαγράφηκε.");
+          await loadClients();
+        }
       };
     });
   }
