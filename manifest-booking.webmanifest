@@ -1,0 +1,17 @@
+{
+  "name": "DPL Hair Design — Κρατήσεις",
+  "short_name": "DPL Κρατήσεις",
+  "start_url": "./booking.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#171717",
+  "theme_color": "#171717",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
