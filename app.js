@@ -861,6 +861,87 @@ if (!pollingTimer) {
   pollingTimer = setInterval(pollNewBookingRequests, 20000);
 }
 
+async function syncOfflineAppointments() {
+  if (!navigator.onLine) return;
+  const queue = getOfflineQueue();
+  if (!queue.length) return;
+
+  const remaining = [];
+  let syncedCount = 0;
+
+  for (const item of queue) {
+    try {
+      const reqDay = localDayFromIso(item.starts_at);
+      const [dayStart, dayEnd] = dateRange(reqDay);
+      const existing = await db.from("appointments")
+        .select("customer_name,service_name,starts_at")
+        .gte("starts_at", dayStart).lt("starts_at", dayEnd);
+
+      const sService = services.find(x => String(x.id) === String(item.service_id));
+      const dur = sService ? Number(sService.duration_minutes) : 30;
+      const startMs = new Date(item.starts_at).getTime();
+      const endMs = startMs + dur * 60000;
+
+      const conflict = (existing.data || []).find(a => {
+        const aSrv = services.find(x => x.name.trim().toLowerCase() === String(a.service_name || "").trim().toLowerCase());
+        const aDur = aSrv ? Number(aSrv.duration_minutes) : 30;
+        const aStart = new Date(a.starts_at).getTime();
+        const aEnd = aStart + aDur * 60000;
+        return startMs < aEnd && endMs > aStart;
+      });
+
+      if (conflict) {
+        const ok = confirm(
+          `Συγχρονισμός Offline: Το ραντεβού για ${item.customer_name} (${time(item.starts_at)}) συμπίπτει με ήδη υπάρχον online ραντεβού (${conflict.customer_name} στις ${time(conflict.starts_at)}).\n\nΝα περαστεί παρ' όλα αυτά;`
+        );
+        if (!ok) continue;
+      }
+
+      const clean = {
+        customer_name: item.customer_name,
+        phone: item.phone,
+        service_id: item.service_id,
+        service_name: item.service_name,
+        service_price: item.service_price,
+        starts_at: item.starts_at,
+        status: item.status,
+        notes: item.notes
+      };
+
+      const ins = await db.from("appointments").insert(clean);
+      if (ins.error) {
+        remaining.push(item);
+      } else {
+        syncedCount += 1;
+      }
+    } catch (_) {
+      remaining.push(item);
+    }
+  }
+
+  setOfflineQueue(remaining);
+  if (syncedCount > 0) {
+    msg("appointmentMsg", `Συγχρονίστηκαν ${syncedCount} offline ραντεβού!`);
+    await loadAppointments();
+    await loadClients();
+  }
+}
+
+function updateNetworkStatus() {
+  if (!$("connectionLabel")) return;
+  const qLen = getOfflineQueue().length;
+  if (!navigator.onLine) {
+    $("connectionLabel").textContent = qLen ? `Εκτός σύνδεσης (${qLen} σε αναμονή)` : "Εκτός σύνδεσης (Offline)";
+  } else {
+    $("connectionLabel").textContent = "Συνδεδεμένο online";
+    if (qLen > 0) syncOfflineAppointments();
+  }
+}
+
+window.addEventListener("online", updateNetworkStatus);
+window.addEventListener("offline", updateNetworkStatus);
+setTimeout(updateNetworkStatus, 2500);
+
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
