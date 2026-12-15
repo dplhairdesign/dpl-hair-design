@@ -8,6 +8,18 @@
   <title>Κρατήσεις | DPL Hair Design</title>
   <link rel="icon" href="icon.svg">
   <link rel="stylesheet" href="styles.css">
+  <style>
+    .booking-clean { display: grid; gap: 20px; }
+    .step-card { border-top: 1px solid rgba(255,255,255,0.08); padding-top: 16px; display: grid; gap: 12px; }
+    .step-card:first-of-type { border-top: none; padding-top: 0; }
+    .step-title { font-size: 0.95rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; opacity: 0.85; margin: 0; }
+    .booking-clean label { font-size: 1rem; gap: 6px; }
+    .booking-clean input, .booking-clean select, .booking-clean textarea { font-size: 1.05rem; padding: 12px; }
+    .booking-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 520px) { .booking-grid { grid-template-columns: 1fr; } }
+    .submit-big { font-size: 1.08rem; padding: 14px; font-weight: 700; margin-top: 4px; }
+    #bookingMessage:not(:empty) { padding: 12px; border-radius: 8px; background: rgba(255,255,255,0.07); font-weight: 600; font-size: 1rem; }
+  </style>
 </head>
 <body>
   <header class="top">
@@ -21,39 +33,53 @@
     <section class="intro">
       <p class="eyebrow">DPL HAIR DESIGN</p>
       <h1>Κλείσε το ραντεβού σου.</h1>
-      <p>Στείλε το αίτημά σου και θα επικοινωνήσουμε μαζί σου για επιβεβαίωση.</p>
+      <p>Επίλεξε υπηρεσία, ημέρα και ώρα σε λιγότερο από 1 λεπτό.</p>
       <div id="installBox" style="margin-top:12px;">
-        <button type="button" id="installAppBtn" class="secondary">📲 Εγκατάσταση στο κινητό</button>
-        <p id="installHint" class="muted" style="margin-top:6px;font-size:0.9em;" hidden></p>
+        <button type="button" id="installAppBtn" class="secondary">📲 Εγκατάσταση εφαρμογής στο κινητό</button>
+        <p id="installHint" class="muted" style="margin-top:6px;font-size:0.92rem;" hidden></p>
       </div>
     </section>
 
-    <form id="bookingForm" class="panel booking-form">
-      <label>Ονοματεπώνυμο
-        <input id="customerName" maxlength="80" required>
-      </label>
-      <label>Τηλέφωνο
-        <input id="customerPhone" type="tel" maxlength="30" required>
-      </label>
-      <label>Υπηρεσία
-        <select id="serviceChoice" required>
-          <option value="">Φόρτωση υπηρεσιών…</option>
-        </select>
-      </label>
-      <label>Ημερομηνία
-        <input id="bookingDate" type="date" required>
-      </label>
-      <label>Διαθέσιμη ώρα
-        <select id="bookingTime" required disabled>
-          <option value="">Επίλεξε πρώτα υπηρεσία & ημερομηνία</option>
-        </select>
-      </label>
-      <label>Σημειώσεις (προαιρετικά)
-        <textarea id="bookingNotes" rows="3" maxlength="500"></textarea>
-      </label>
-      <button class="primary">Αποστολή αιτήματος</button>
+    <form id="bookingForm" class="panel booking-form booking-clean">
+      <div class="step-card">
+        <p class="step-title">1. Επιλογή υπηρεσίας</p>
+        <label>Υπηρεσία
+          <select id="serviceChoice" required>
+            <option value="">Φόρτωση υπηρεσιών…</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="step-card">
+        <p class="step-title">2. Ημέρα &amp; Ώρα</p>
+        <div class="booking-grid">
+          <label>Ημερομηνία
+            <input id="bookingDate" type="date" required>
+          </label>
+          <label>Διαθέσιμη ώρα
+            <select id="bookingTime" required disabled>
+              <option value="">Επίλεξε πρώτα υπηρεσία &amp; ημερομηνία</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="step-card">
+        <p class="step-title">3. Τα στοιχεία σου</p>
+        <label>Ονοματεπώνυμο
+          <input id="customerName" placeholder="π.χ. Γιώργος Παπαδόπουλος" maxlength="80" required>
+        </label>
+        <label>Τηλέφωνο επικοινωνίας
+          <input id="customerPhone" type="tel" placeholder="π.χ. 69XXXXXXXX" maxlength="30" required>
+        </label>
+        <label>Σημειώσεις (προαιρετικά)
+          <textarea id="bookingNotes" rows="2" placeholder="π.χ. Κούρεμα με σβήσιμο" maxlength="500"></textarea>
+        </label>
+      </div>
+
+      <button class="primary submit-big">✓ Αποστολή αιτήματος ραντεβού</button>
       <p id="bookingMessage" class="message" aria-live="polite"></p>
-      <p class="muted">Το αίτημα δεν αποτελεί επιβεβαίωση ραντεβού. Θα περιμένεις απάντηση από το κατάστημα.</p>
+      <p class="muted" style="font-size:0.9rem;">Το αίτημα δεν αποτελεί αυτόματη επιβεβαίωση. Θα επικοινωνήσουμε μαζί σου σύντομα.</p>
     </form>
   </main>
 
