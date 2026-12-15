@@ -406,3 +406,82 @@ function renderClients(query) {
   const q = String(query || "").trim().toLowerCase();
   const hidden = getHiddenClients();
   const filtered = allClients.filter(c => {
+    const k = c.phone ? c.phone.replace(/\s+/g, "") : c.name.toLowerCase();
+    if (!c.clientId && hidden.includes(k)) return false;
+    return c.name.toLowerCase().includes(q) || c.phone.toLowerCase().includes(q);
+  });
+  if ($("clientsCount")) $("clientsCount").textContent = filtered.length;
+  if ($("clientsEmpty")) $("clientsEmpty").hidden = filtered.length > 0;
+  if ($("clientList")) {
+    $("clientList").innerHTML = filtered.map((c, idx) =>
+      `<div class="service-item" style="display:grid;gap:4px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong>${esc(c.name)}</strong>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="secondary" data-book-client="${idx}">＋ Ραντεβού</button>
+            <button type="button" class="delete" data-del-any-client="${idx}">Διαγραφή</button>
+          </div>
+        </div>
+        <small>${c.phone ? esc(c.phone) + " · " : ""}${c.visits} επισκέψεις</small>
+      </div>`
+    ).join("");
+
+    document.querySelectorAll("[data-book-client]").forEach(btn => {
+      btn.onclick = () => {
+        const c = filtered[Number(btn.dataset.bookClient)];
+        if (!c) return;
+        $("customer").value = c.name;
+        $("phone").value = c.phone;
+        if (typeof openPage === "function") openPage("appointments");
+      };
+    });
+
+    document.querySelectorAll("[data-del-any-client]").forEach(btn => {
+      btn.onclick = async () => {
+        const c = filtered[Number(btn.dataset.delAnyClient)];
+        if (!c || !confirm(`Να διαγραφεί ο πελάτης «${c.name}»;`)) return;
+        const k = c.phone ? c.phone.replace(/\s+/g, "") : c.name.toLowerCase();
+        addHiddenClient(k);
+        if (c.clientId) await db.from("clients").delete().eq("id", c.clientId);
+        msg("clientMsg", "Ο πελάτης διαγράφηκε.");
+        await loadClients();
+      };
+    });
+  }
+}
+
+if ($("clientSearch")) $("clientSearch").oninput = e => renderClients(e.target.value);
+
+if ($("clientForm")) {
+  $("clientForm").onsubmit = async e => {
+    e.preventDefault();
+    const ins = await db.from("clients").insert({
+      name: $("newClientName").value.trim(),
+      phone: $("newClientPhone").value.trim() || null,
+      notes: $("newClientNotes").value.trim() || null
+    });
+    msg("clientMsg", ins.error ? "Σφάλμα: " + ins.error.message : "Ο πελάτης προστέθηκε!");
+    e.target.reset();
+    await loadClients();
+  };
+}
+
+db.auth.onAuthStateChange(async (_e, session) => {
+  show(!!session);
+  if (session) {
+    enableBookingAlerts();
+    try { await refresh(); } catch (e) { alert(e.message); }
+  }
+});
+
+(async () => {
+  let r = await db.auth.getSession();
+  show(!!r.data.session);
+  if (r.data.session) {
+    enableBookingAlerts();
+    try { await refresh(); } catch (e) { alert(e.message); }
+  }
+})();
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+
