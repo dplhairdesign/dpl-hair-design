@@ -634,6 +634,83 @@ if ($("clientForm")) {
   };
 }
 
+if ($("specialIsOpen")) {
+  $("specialIsOpen").onchange = () => {
+    $("specialTimeFields").hidden = !$("specialIsOpen").checked;
+  };
+}
+
+async function loadSpecialDays() {
+  const r = await db.from("special_days")
+    .select("id,special_date,label,is_open,start_time,end_time")
+    .order("special_date", { ascending: true });
+
+  if (r.error) throw r.error;
+  const rows = r.data || [];
+
+  if ($("specialEmpty")) $("specialEmpty").hidden = rows.length > 0;
+  if ($("specialDaysList")) {
+    $("specialDaysList").innerHTML = rows.map(d => {
+      const dateStr = new Date(d.special_date + "T12:00:00").toLocaleDateString("el-GR", {
+        weekday: "short", day: "numeric", month: "short", year: "numeric"
+      });
+      const statusText = d.is_open
+        ? `Ειδικό ωράριο: ${String(d.start_time || "").slice(0, 5)} – ${String(d.end_time || "").slice(0, 5)}`
+        : "Κλειστά";
+      return `<div class="service-item" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div>
+          <strong>${dateStr}${d.label ? " · " + esc(d.label) : ""}</strong>
+          <small style="display:block;">${statusText}</small>
+        </div>
+        <button type="button" class="delete" data-del-special="${d.id}">Διαγραφή</button>
+      </div>`;
+    }).join("");
+
+    document.querySelectorAll("[data-del-special]").forEach(btn => {
+      btn.onclick = async () => {
+        if (confirm("Να διαγραφεί αυτή η εξαίρεση;")) {
+          const del = await db.from("special_days").delete().eq("id", btn.dataset.delSpecial);
+          if (del.error) alert(del.error.message);
+          else await loadSpecialDays();
+        }
+      };
+    });
+  }
+}
+
+if ($("specialDayForm")) {
+  $("specialDayForm").onsubmit = async e => {
+    e.preventDefault();
+    msg("specialMsg", "Αποθήκευση…");
+
+    const special_date = $("specialDate").value;
+    const label = $("specialLabel").value.trim() || null;
+    const is_open = $("specialIsOpen").checked;
+    const start_time = is_open ? $("specialStart").value : null;
+    const end_time = is_open ? $("specialEnd").value : null;
+
+    if (is_open && (!start_time || !end_time || end_time <= start_time)) {
+      msg("specialMsg", "Συμπλήρωσε έγκυρο ωράριο (Από – Έως).");
+      return;
+    }
+
+    const up = await db.from("special_days").upsert(
+      { special_date, label, is_open, start_time, end_time },
+      { onConflict: "special_date" }
+    );
+
+    if (up.error) {
+      msg("specialMsg", "Σφάλμα: " + up.error.message);
+      return;
+    }
+
+    e.target.reset();
+    $("specialTimeFields").hidden = true;
+    msg("specialMsg", "Η εξαίρεση αποθηκεύτηκε!");
+    await loadSpecialDays();
+  };
+}
+
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
