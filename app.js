@@ -393,9 +393,14 @@ $("appointmentForm").onsubmit = async e => {
   e.preventDefault();
   msg("appointmentMsg", "Αποθήκευση…");
   let s = services.find(x => String(x.id) === $("service").value);
+  if (!s) {
+    const cachedServices = readOfflineCache().services || [];
+    s = cachedServices.find(x => String(x.id) === $("service").value);
+  }
   if (!s) { msg("appointmentMsg", "Δεν υπάρχει ενεργή υπηρεσία."); return; }
+
   let starts = new Date($("day").value + "T" + $("time").value + ":00").toISOString();
-  let r = await db.from("appointments").insert({
+  const payload = {
     customer_name: $("customer").value.trim(),
     phone: $("phone").value.trim() || null,
     service_id: s.id,
@@ -404,8 +409,35 @@ $("appointmentForm").onsubmit = async e => {
     starts_at: starts,
     status: $("status").value,
     notes: $("notes").value.trim() || null
-  });
-  if (r.error) { msg("appointmentMsg", "Σφάλμα: " + r.error.message); return; }
+  };
+
+  if (!navigator.onLine) {
+    const q = getOfflineQueue();
+    q.push(Object.assign({ _offlineId: "off_" + Date.now() }, payload));
+    setOfflineQueue(q);
+    e.target.reset();
+    $("time").value = "09:00";
+    msg("appointmentMsg", "Αποθηκεύτηκε offline! Θα συγχρονιστεί μόλις βρεθεί Internet.");
+    await loadAppointments();
+    return;
+  }
+
+  let r = await db.from("appointments").insert(payload);
+  if (r.error) {
+    if (!navigator.onLine || String(r.error.message || "").toLowerCase().includes("fetch")) {
+      const q = getOfflineQueue();
+      q.push(Object.assign({ _offlineId: "off_" + Date.now() }, payload));
+      setOfflineQueue(q);
+      e.target.reset();
+      $("time").value = "09:00";
+      msg("appointmentMsg", "Χάθηκε η σύνδεση — αποθηκεύτηκε offline για αυτόματο συγχρονισμό.");
+      await loadAppointments();
+      return;
+    }
+    msg("appointmentMsg", "Σφάλμα: " + r.error.message);
+    return;
+  }
+
   e.target.reset();
   $("time").value = "09:00";
   msg("appointmentMsg", "Το ραντεβού αποθηκεύτηκε online.");
